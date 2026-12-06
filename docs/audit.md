@@ -78,7 +78,7 @@ One reader per agent, each with its default folder:
 | Agent | Default folder |
 |---|---|
 | `claude` | `$CLAUDE_CONFIG_DIR/projects` when it is set, else `~/.claude/projects` |
-| `codex` | `$CODEX_HOME/sessions` when it is set, else `~/.codex/sessions`; its Code Mode's nested tool calls are read too |
+| `codex` | `$CODEX_HOME/sessions` and `$CODEX_HOME/archived_sessions` when it is set, else `~/.codex/sessions` and `~/.codex/archived_sessions`; its Code Mode's nested tool calls are read too |
 | `cursor` | `~/.cursor/projects` |
 | `cline` | `$CLINE_SESSION_DATA_DIR`, else `$CLINE_DATA_DIR/sessions`, else `~/.cline/data/sessions` (`$CLINE_DIR` moves `~/.cline`); and, for tasks from before Cline 4.0, `saoudrizwan.claude-dev/tasks` in VS Code's global storage: `~/Library/Application Support/Code/User/globalStorage` (macOS), `~/.config/Code/User/globalStorage` (Linux), `%APPDATA%\Code\User\globalStorage` (Windows) |
 | `gemini` | `$GEMINI_CLI_HOME/.gemini/tmp` when it is set, else `~/.gemini/tmp` |
@@ -97,7 +97,9 @@ was read already (a resumed or forked session's file repeats the calls it copied
 `tracekit.hook.transcript_entries` and the policy engine from `tracekit.policy2.engine`.
 
 Codex's reader reads `rollout-*.jsonl` files under `$CODEX_HOME/sessions/YYYY/MM/DD/` when `CODEX_HOME` is set, else
-`~/.codex/sessions/YYYY/MM/DD/`. To replay Codex only, use `tracekit audit "$CODEX_HOME/sessions" --agent codex --since 7d`,
+`~/.codex/sessions/YYYY/MM/DD/`. With no ROOT it also reads the sessions Codex archived, in `archived_sessions/` beside
+`sessions/`: Codex moves a rollout there when it archives it, so a call is in one folder, not both (a rollout copied
+into both by hand counts its calls twice). To replay Codex only, use `tracekit audit "$CODEX_HOME/sessions" --agent codex --since 7d`,
 or `tracekit audit ~/.codex/sessions --agent codex --since 7d` when `CODEX_HOME` is unset. Each `response_item` call
 is rebuilt as the PreToolUse payload Codex sends for it (`exec_command` arrives as `Bash` with its `cmd` as `command`,
 and MCP tools arrive as `mcp__<server>__<tool>`), then decided as Tracekit's Codex hook decides that payload

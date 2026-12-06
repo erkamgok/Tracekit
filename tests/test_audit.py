@@ -1151,6 +1151,35 @@ class TestAudit(unittest.TestCase):
             self.assertIn("$CODEX_HOME/sessions", " ".join(helped.getvalue().split()))
             self.assertIn("~/.codex/sessions", " ".join(helped.getvalue().split()))
 
+    def test_with_no_root_codexs_archived_sessions_are_read_too(self):
+        """#1333: Codex moves an archived rollout to archived_sessions/ beside sessions/ (flat), and audit reads it
+        with the sessions; codex_root() stays the one sessions folder."""
+        home = self.root / "home"
+        codex = home / ".codex"
+        _write_jsonl(codex / "sessions" / "2026" / "12" / "06" / "rollout-live.jsonl", [
+            _rollout({"type": "function_call", "name": "exec_command", "call_id": "cx1",
+                      "arguments": json.dumps({"cmd": "ls"})})])
+        _write_jsonl(codex / "archived_sessions" / "rollout-old.jsonl", [
+            _rollout({"type": "function_call", "name": "exec_command", "call_id": "cx2",
+                      "arguments": json.dumps({"cmd": "rm -rf /"})})])
+        with mock.patch.dict(os.environ, _home(home)):
+            for k in ("CODEX_HOME", "CLAUDE_CONFIG_DIR"):
+                os.environ.pop(k, None)
+            self.assertEqual(audit.codex_root(), str(codex / "sessions"))
+            self.assertEqual(audit.codex_roots(), [str(codex / "sessions"), str(codex / "archived_sessions")])
+            code, out, err = _run("--json")
+            self.assertEqual(code, 0, err)
+            self.assertEqual(json.loads(out)["agents"], {"codex": {
+                "folder": [str(codex / "sessions"), str(codex / "archived_sessions")], "calls": 2, "sessions": 2}})
+            shutil.rmtree(codex / "sessions")   # only archived sessions: read, not "no sessions found"
+            code, out, err = _run("--json")
+            self.assertEqual(code, 0, err)
+            self.assertEqual(json.loads(out)["agents"], {"codex": {
+                "folder": str(codex / "archived_sessions"), "calls": 1, "sessions": 1}})
+        with mock.patch.dict(os.environ, {**_home(home), "CODEX_HOME": str(self.root / "ch")}):
+            self.assertEqual(audit.codex_roots()[1],
+                             os.path.join(os.path.realpath(self.root / "ch"), "archived_sessions"))
+
     def _gemini_sessions(self) -> Path:
         """A Gemini CLI tmp folder (#715): a session written as JSON lines, its subagent's file, a session from before
         v0.39 (one JSON object), and a project file that isn't a session."""

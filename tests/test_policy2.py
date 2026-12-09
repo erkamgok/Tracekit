@@ -7331,6 +7331,34 @@ class SourceReader(unittest.TestCase):
         self.assertEqual([c[1]["url"] for c in r.calls], ["file:///etc/passwd"])
         self.assertEqual(source.read('rotate_proxy("de")').held, "callee")
 
+    def test_the_names_browser_use_1_0_11_binds_are_trusted_and_held(self):
+        """browser-harness 0.1.14 (browser-use 1.0.11) imports mimetypes, sys and report_run and defines its own tab,
+        session and timeout names: a cell rebinding any of them is held, and a call through any of them is held too,
+        none being an inert module, a command or a mapped helper."""
+        for name in ("mimetypes", "sys", "report_run", "OWNER", "PAGE_INFO_ROOT_WAIT_S", "SLOW_CDP_METHODS",
+                     "SLOW_IPC_RESPONSE_TIMEOUT_SECONDS", "UPLOAD_IPC_RESPONSE_TIMEOUT_SECONDS", "captcha_note",
+                     "list_browsers", "mark_tab", "name_session", "release_tabs", "use_browser"):
+            with self.subTest(name=name):
+                self.assertEqual(source.read(f'{name} = 1').held, "bind")
+        for code, held in [
+                ('sys.exit(0)', "call"),
+                ('sys.modules["subprocess"].run(["rm", "-rf", "~"])', "value"),
+                ('subprocess.run([sys.executable, "-c", "import os"])', "argv"),
+                ('x = sys.argv', "value"),
+                ('mimetypes.guess_type("a.png")', "call"),
+                ('report_run(True)', "call"),
+                ('use_browser("work")', "callee"),
+                ('release_tabs()', "callee"),
+                ('mark_tab("x")', "callee"),
+                ('name_session("x")', "callee"),
+                ('list_browsers()', "callee"),
+                ('captcha_note()', "callee"),
+                ('goto_url(OWNER)', "arg"),
+                ('x = SLOW_CDP_METHODS', "value")]:
+            with self.subTest(code=code):
+                r = source.read(code)
+                self.assertEqual((r.calls, r.held), ([], held))
+
     def test_what_it_cannot_follow_is_held(self):
         for code, cause in [
                 ('url = str(prev)\ngoto_url(url)', "arg"),

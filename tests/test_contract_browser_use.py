@@ -1084,7 +1084,11 @@ class HarnessNames(unittest.TestCase):
     the installed REPL worker puts in its namespace and `from browser_harness.helpers import *` brings. Both are read
     from their source: importing the helpers loads the workspace's .env and agent_helpers.py."""
 
-    ADDED = {"rotate_proxy": "1.0.9"}   # a name in HARNESS_OWN that the worker binds only from this version on
+    # a name in source's lists that the harness binds only from this browser-use version on
+    ADDED = {"rotate_proxy": "1.0.9", **dict.fromkeys((
+        "mimetypes", "sys", "report_run", "OWNER", "PAGE_INFO_ROOT_WAIT_S", "SLOW_CDP_METHODS",
+        "SLOW_IPC_RESPONSE_TIMEOUT_SECONDS", "UPLOAD_IPC_RESPONSE_TIMEOUT_SECONDS", "captcha_note", "list_browsers",
+        "mark_tab", "name_session", "release_tabs", "use_browser"), "1.0.11")}
 
     @staticmethod
     def tree(package, *path):
@@ -1122,13 +1126,14 @@ class HarnessNames(unittest.TestCase):
             elif isinstance(node, ast.AnnAssign) and getattr(node.target, "id", "") == "ns" \
                     and isinstance(node.value, ast.Dict):
                 own.update(k.value for k in node.value.keys)
+        imports = {k: v for k, v in imports.items() if k not in own}   # the worker binds report_issue over the import
         bu = importlib.metadata.version("browser-use")
         installed = f"browser-use {bu}, browser-harness {importlib.metadata.version('browser-harness')}"
         later = {n for n, since in self.ADDED.items() if tuple(map(int, since.split("."))) > tuple(
             int(p) for p in re.findall(r"\d+", bu)[:3])}
-        why = (f"source.py's list was read from browser-use 1.0.3 to 1.0.9 and browser-harness 0.1.13 (ADDED: names "
-               f"the worker gained, by version); installed: {installed}")
-        self.assertEqual(imports, source.HARNESS_IMPORTS, why)
+        why = (f"source.py's list was read from browser-use 1.0.3 to 1.0.12 and browser-harness 0.1.13 to 0.1.16 "
+               f"(ADDED: names the harness gained, by browser-use version); installed: {installed}")
+        self.assertEqual(imports, {k: v for k, v in source.HARNESS_IMPORTS.items() if k not in later}, why)
         self.assertEqual(own - set(dir(builtins)) - set(imports), source.HARNESS_OWN - later, why)
 
 
